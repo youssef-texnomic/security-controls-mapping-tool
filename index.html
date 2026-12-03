@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security Controls Mapping Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a bank security team's control register, read by an examiner
+   IDEA an audit working paper that traces each threat to the service it breaks and the crypto control that fixes it
+   PICTURE a live three-column trace: threats -> security services -> cryptographic controls, with drawn links
+   COLOUR pale pink ground, near-black ink, one hue per security service (teal, claret, olive, blue, plum)
+   TYPE Libre Franklin 800 for titles, Libre Franklin for text
+   LAYOUT title and tabs across the top, asset picker row, trace full width, register table beneath; phone stacks the same order */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--panel:light-dark(#fff4f0,#261d19);--ink:light-dark(#1a1817,#f3e9e4);--mute:light-dark(#5f5450,#b8aaa3);--rule:light-dark(#e8c3b8,#43352f);
+--C:light-dark(#0d7680,#3fb3bd);--I:light-dark(#990f3d,#e0567f);--A:light-dark(#7a6420,#c9a94a);--Au:light-dark(#2e55a3,#7d9ee6);--Acc:light-dark(#6d3f8c,#b98ad8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-weight:800;font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:17px;color:var(--mute)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;border-bottom:2px solid var(--ink);padding-bottom:16px}
+.stats{display:flex;gap:26px;flex-wrap:wrap}
+.stat b{display:block;font-size:30px;font-weight:800;line-height:1}
+.stat span{font-size:13px;color:var(--mute)}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-top:14px}
+nav a{padding:10px 14px;min-height:44px;color:var(--ink);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
+nav a[aria-current=page]{border-color:var(--I)}
+nav a:hover{background:var(--panel)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--Au);outline-offset:2px}
+.view{display:none}.view.on{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+button{font:inherit;cursor:pointer}
+.pick{padding:9px 13px;min-height:44px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:6px;font-size:15px}
+.pick[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.svbtn{padding:8px 12px;min-height:40px;border:2px solid var(--c);background:transparent;color:var(--ink);border-radius:20px;font-size:14px;font-weight:600}
+.svbtn[aria-pressed=true]{background:var(--c);color:var(--bg)}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:13px;font-weight:600;color:var(--bg);background:var(--c);margin:1px 3px 1px 0;white-space:nowrap}
+.ctag{display:inline-block;padding:1px 7px;border:1px solid var(--rule);border-radius:4px;font-size:13px;margin:1px 3px 1px 0;background:var(--panel);white-space:nowrap}
+.ahead{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:baseline;margin-top:6px}
+.kind{font-size:13px;color:var(--mute);white-space:nowrap}
+.trace{position:relative;display:grid;padding-top:44px!important;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,1fr);gap:clamp(24px,6vw,90px);margin:16px 0 8px;padding:18px;background:var(--panel);border:1px solid var(--rule);border-radius:8px}
+.trace svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.col{display:flex;flex-direction:column;gap:8px;justify-content:space-around;position:relative;z-index:1}
+.colh{position:absolute;top:-30px;left:0;font-size:13px;color:var(--mute);font-weight:600}
+.node{padding:8px 10px;border:1px solid var(--rule);border-left:4px solid var(--c,var(--ink));border-radius:5px;background:var(--bg);font-size:14px;line-height:1.3;transition:opacity .2s}
+.node.t{cursor:pointer}
+.node.dim{opacity:.25}
+.node.hot{outline:2px solid var(--ink)}
+.node small{display:block;color:var(--mute);font-size:13px}
+.legend{font-size:13px;color:var(--mute);display:flex;gap:18px;flex-wrap:wrap}
+.legend i{display:inline-block;width:26px;border-top:2px solid var(--mute);vertical-align:middle;margin-right:5px}
+.legend i.d{border-top-style:dashed}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 8px}
+td{border-bottom:1px solid var(--rule);padding:9px 8px;vertical-align:top}
+tr.hot td{background:var(--panel)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.heat th.num{text-align:center}.heat td.h{text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.btn{padding:10px 16px;min-height:44px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:6px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.msg{font-size:14px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:16px}
+.card dl{margin:8px 0 0;font-size:14px}
+.card dt{font-size:13px;color:var(--mute);margin-top:6px}
+.card dd{margin:0}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:16px}
+label{font-size:13px;font-weight:600;display:block;margin-bottom:4px}
+input,select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--mute);border-radius:5px;background:var(--bg);color:var(--ink)}
+textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:5px;padding:8px}
+.note{font-size:13px;color:var(--mute)}
+footer{border-top:1px solid var(--rule);font-size:13px;color:var(--mute)}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);font-weight:600;color:var(--mute);text-align:left;flex:none;width:7.5em}.trace{grid-template-columns:minmax(0,1fr);padding:10px;gap:40px}.trace svg{display:none}#cS,#cC{flex-direction:row;flex-wrap:wrap;gap:6px}.node{font-size:13px;padding:6px 8px}.node small{display:none}.node.t small{display:block}.ctag{white-space:normal}.row h3{flex-basis:100%!important}.stack td>*{text-align:right}.stat b{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.node{transition:none}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Security controls mapping tool</h1>
+    <p class="lead">Pick a banking asset. Each threat is traced to the security service it attacks and the cryptographic control that mitigates it.</p>
+   </div>
+   <div class="stats" id="stats"></div>
+  </div>
+  <nav aria-label="Views">
+   <a href="#mapper" data-v="mapper">Asset mapper</a>
+   <a href="#matrix" data-v="matrix">Coverage matrix</a>
+   <a href="#catalogue" data-v="catalogue">Control catalogue</a>
+   <a href="#custom" data-v="custom">Map your own</a>
+  </nav>
+ </div>
+</header>
+
+<main class="band" style="padding-top:12px">
+ <div class="wrap">
+
+  <section class="view" id="v-mapper">
+   <div class="chips" id="assets" role="group" aria-label="Assets"></div>
+   <div class="ahead"><div><h2 id="aname"></h2><p id="adesc" style="margin:0"></p></div><span class="kind" id="akind"></span></div>
+   <div class="chips" id="svf" role="group" aria-label="Filter by service"></div>
+   <div class="trace" id="trace">
+    <svg id="links" aria-hidden="true"></svg>
+    <div class="col" id="cT"></div><div class="col" id="cS"></div><div class="col" id="cC"></div>
+   </div>
+   <div class="legend"><span><i></i>control provides the service directly</span><span><i class="d"></i>supporting role (crypto helps, but cannot guarantee it alone)</span><span>Hover or tap a threat to trace it.</span></div>
+   <div class="row"><h3 style="margin:0;flex:1">Threat register</h3><button class="btn ghost" id="copyA" type="button">Copy as CSV</button><button class="btn ghost" id="copyAll" type="button">Copy all assets</button><span class="msg" id="cmsg" aria-live="polite"></span></div>
+   <div class="scroll"><table class="stack" id="reg"><thead><tr><th>Threat</th><th>STRIDE</th><th>Service</th><th>Crypto control</th><th>Implementation</th><th>Complementary (non-crypto)</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="view" id="v-matrix">
+   <h2 id="mxh"></h2>
+   <p class="lead" id="mxp"></p>
+   <div class="grid2">
+    <div><h3>Threats per asset and security service</h3><div class="scroll"><table class="heat" id="mx1"></table></div><p class="note">Count of threats in the register that target each service. Darker cells mean more threats.</p></div>
+    <div><h3>Which control provides which service</h3><div class="scroll"><table class="heat" id="mx2"></table></div><p class="note">&#9679; provides the service on its own. Last column: how many threats in the register use the control.</p></div>
+   </div>
+  </section>
+
+  <section class="view" id="v-catalogue">
+   <h2>Cryptographic control catalogue</h2>
+   <p class="lead">Approved algorithms follow NIST SP 800-131A and SP 800-57. The &ldquo;avoid&rdquo; line lists what an audit should flag.</p>
+   <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="view" id="v-custom">
+   <h2>Map your own asset</h2>
+   <p class="lead">Describe a threat and the tool applies the mapping rules: STRIDE category gives the security service, data state picks the controls.</p>
+   <form id="f">
+    <div><label for="fa">Asset</label><input id="fa" required placeholder="e.g. HR payroll file share"></div>
+    <div><label for="ft">Threat</label><input id="ft" required placeholder="e.g. Payroll file read by IT staff"></div>
+    <div><label for="fs">STRIDE category</label><select id="fs"></select></div>
+    <div><label for="fd">Data state</label><select id="fd"><option value="rest">At rest</option><option value="transit">In transit</option><option value="use">In use</option></select></div>
+    <div><button class="btn" type="submit" style="width:100%">Map threat</button></div>
+   </form>
+   <div class="row"><h3 style="margin:0;flex:1">Your mapping</h3><button class="btn ghost" id="copyU" type="button">Copy as CSV</button><button class="btn ghost" id="reset" type="button">Reset to examples</button><span class="msg" id="umsg" aria-live="polite"></span></div>
+   <p class="note">The first two rows are sample entries.</p>
+   <div class="scroll"><table class="stack" id="ureg"><thead><tr><th>Asset</th><th>Threat</th><th>STRIDE</th><th>Service</th><th>Recommended controls</th><th>Algorithms</th><th></th></tr></thead><tbody></tbody></table></div>
+   <details style="margin-top:14px"><summary>Mapping rules used</summary><div class="scroll"><table id="rules"></table></div></details>
+  </section>
+
+  <details style="margin-top:22px"><summary>CSV output (if copying is blocked)</summary><textarea id="csvout" readonly aria-label="CSV output"></textarea></details>
+ </div>
+</main>
+<footer class="band"><div class="wrap">Project 21, Crypto-protocols &amp; Network Security. Assets and threats are illustrative examples for a bank, not a real institution&rsquo;s register. Standards: NIST FIPS 197, 180-4, 186-5, 198-1; SP 800-38D, 800-52r2, 800-57, 800-63B, 800-131A; RFC 8446, 3161, 5425; PCI DSS v4.0.</div></footer>
+
+<script>
+{
+const D = {"services":{"C":{"name":"Confidentiality","q":"Can only authorised parties read it?"},"I":{"name":"Integrity","q":"Can we detect any unauthorised change?"},"A":{"name":"Availability","q":"Is it usable when needed?"},"Acc":{"name":"Accountability","q":"Can actions be traced to an actor who cannot deny them?"},"Au":{"name":"Authentication","q":"Is the user, system or message who it claims to be?"}},"controls":{"SYM":{"name":"Symmetric encryption","services":["C","I"],"use":"AES-256-GCM (authenticated encryption); TDE for databases","avoid":"DES, 3DES, RC4, AES-ECB","std":"FIPS 197; NIST SP 800-38D","note":"GCM mode also gives integrity (AEAD). Never reuse a nonce with the same key."},"ASYM":{"name":"Asymmetric encryption / key exchange","services":["C"],"use":"RSA-OAEP 3072-bit, ECDH P-256 or X25519 to wrap/agree session keys","avoid":"RSA-1024, RSA PKCS#1 v1.5 encryption, static DH","std":"NIST SP 800-56A/B; RFC 7748","note":"Used in hybrid schemes: asymmetric protects the key, AES protects the data."},"TLS":{"name":"Secure channel (TLS / mTLS)","services":["C","I","Au"],"use":"TLS 1.3 (or 1.2 with ECDHE + AEAD suites); mutual TLS between systems","avoid":"SSL 3.0, TLS 1.0/1.1, CBC-SHA1 and export suites","std":"RFC 8446; NIST SP 800-52 Rev. 2","note":"Forward secrecy from ephemeral ECDHE. mTLS authenticates both ends with certificates."},"HASH":{"name":"Cryptographic hash","services":["I"],"use":"SHA-256 / SHA-384 / SHA-3 for checksums, manifests and hash chains","avoid":"MD5, SHA-1","std":"FIPS 180-4; FIPS 202","note":"A bare hash detects accidental change only; an attacker can recompute it. Pair with a MAC or signature."},"MAC":{"name":"Message authentication code","services":["I","Au"],"use":"HMAC-SHA-256, AES-CMAC; add sequence number + timestamp against replay","avoid":"CBC-MAC on variable-length data, truncated MACs under 64 bits","std":"FIPS 198-1; NIST SP 800-38B","note":"Shared key: proves origin to the key holders but not to a third party, so no non-repudiation."},"SIG":{"name":"Digital signature","services":["I","Au","Acc"],"use":"RSA-PSS 3072-bit, ECDSA P-256, Ed25519 over a SHA-256 digest","avoid":"RSA-1024, DSA, SHA-1 based signatures","std":"FIPS 186-5","note":"The only control here that gives non-repudiation, because only the signer holds the private key."},"PKI":{"name":"Certificates & PKI","services":["Au"],"use":"X.509 certificates from an internal or public CA; revocation via OCSP/CRL","avoid":"Self-signed certs in production, SHA-1 signed certs, multi-year leaf certs","std":"RFC 5280; CA/Browser Forum Baseline Requirements","note":"Binds a public key to an identity, so signatures and mTLS can be trusted."},"PWD":{"name":"Password hashing / KDF","services":["C","Au"],"use":"Argon2id or PBKDF2-HMAC-SHA-256 (600k+ iterations) with unique salt","avoid":"Plain SHA-256, MD5, unsalted hashes, reversible encryption of passwords","std":"NIST SP 800-63B; SP 800-132; RFC 9106","note":"Slow, salted hashing makes stolen credential tables expensive to crack."},"MFA":{"name":"Cryptographic MFA","services":["Au"],"use":"FIDO2/WebAuthn passkeys, TOTP (RFC 6238), hardware tokens","avoid":"SMS OTP as the only factor for high-risk actions","std":"NIST SP 800-63B; W3C WebAuthn; RFC 6238","note":"FIDO2 signs a challenge bound to the site origin, so it resists phishing."},"TOK":{"name":"Tokenisation / format-preserving encryption","services":["C"],"use":"Vault tokenisation or FF1 format-preserving encryption for PAN","avoid":"Reversible encoding (Base64), truncation used as if it were encryption","std":"NIST SP 800-38G; PCI DSS v4.0 Req. 3","note":"Systems keep working with a token while the real value stays in the vault."},"TS":{"name":"Trusted timestamping","services":["Acc"],"use":"RFC 3161 Time-Stamp Authority tokens on signatures and log batches","avoid":"Relying on the local server clock as evidence","std":"RFC 3161","note":"Proves that data existed, unchanged, at a given time."},"KM":{"name":"Key management (HSM)","services":["C","I","A","Acc","Au"],"use":"Keys generated and stored in FIPS 140-3 HSMs; rotation, split knowledge, dual control, escrow","avoid":"Keys in source code, config files or the same server as the data","std":"NIST SP 800-57 Part 1; FIPS 140-3","note":"Supports every other control. A lost key is a lost asset, so it is also an availability control."}},"stride":{"S":"Spoofing","T":"Tampering","R":"Repudiation","I":"Information disclosure","D":"Denial of service","E":"Elevation of privilege"},"assets":[{"id":"core-db","name":"Core banking database","kind":"Data at rest","desc":"Customer accounts, balances and transaction history on the core banking platform.","threats":[{"n":"Theft of database files or storage media","s":"I","sv":["C"],"c":["SYM","KM"],"impl":"Transparent Data Encryption with AES-256; master key held in an HSM, not on the DB server","nc":"Physical security of the data centre, media sanitisation"},{"n":"Unauthorised change of balances by an insider","s":"T","sv":["I","Acc"],"c":["MAC","SIG","KM"],"impl":"HMAC-SHA-256 over (account, balance, sequence) per row; signed end-of-day journal","nc":"Database activity monitoring, maker-checker, least privilege"},{"n":"Eavesdropping on application-to-database traffic","s":"I","sv":["C","I"],"c":["TLS"],"impl":"TLS 1.3 on the database listener with server certificate validation","nc":"Network segmentation of the database tier"},{"n":"DBA impersonation through shared accounts","s":"S","sv":["Au","Acc"],"c":["PKI","MFA"],"impl":"Certificate-based login via a PAM vault, FIDO2 MFA for privileged sessions","nc":"Named accounts, session recording"},{"n":"Ransomware encrypts the database","s":"D","sv":["A"],"c":["HASH"],"role":"supporting","impl":"SHA-256 checksums verify replica and backup integrity before restore","nc":"HA cluster, immutable backups, EDR, tested restore plan"}]},{"id":"swift","name":"SWIFT payment messages","kind":"Data in transit","desc":"MT103 / ISO 20022 pacs.008 messages between back office, SWIFT Alliance and the network.","threats":[{"n":"Changing the beneficiary or amount before release","s":"T","sv":["I"],"c":["MAC","KM"],"impl":"Local Authentication (LAU): HMAC-SHA-256 between back office and Alliance Access","nc":"Reconciliation of sent vs. approved payments"},{"n":"Injection of fraudulent messages by an attacker","s":"S","sv":["Au","Acc"],"c":["SIG","PKI","MFA"],"impl":"PKI signatures with operator keys in HSM; MFA for message release","nc":"SWIFT CSP controls, jump servers, out-of-hours alerts"},{"n":"Sender denies having sent a payment","s":"R","sv":["Acc"],"c":["SIG","TS"],"impl":"Each message signed by the sending entity and stored with its timestamp","nc":"Retention of message archive"},{"n":"Interception of payment data on the network","s":"I","sv":["C"],"c":["TLS"],"impl":"Encrypted SwiftNet transport; TLS 1.3 on internal message queues","nc":"Dedicated SWIFT secure zone"},{"n":"Replay of a previously approved payment","s":"T","sv":["I","Au"],"c":["MAC"],"impl":"MAC covers a unique message reference and timestamp; duplicates rejected","nc":"Duplicate-detection rules in the payment engine"}]},{"id":"ebanking","name":"Internet & mobile banking sessions","kind":"Data in transit","desc":"Customer logins and transfers through the web portal and mobile app.","threats":[{"n":"Credential theft by phishing or stuffing","s":"S","sv":["Au"],"c":["MFA","PWD"],"impl":"FIDO2 passkeys or TOTP; server stores passwords with Argon2id","nc":"Fraud monitoring, rate limiting, customer awareness"},{"n":"Session hijacking on public Wi-Fi","s":"I","sv":["C","I","Au"],"c":["TLS","PKI"],"impl":"TLS 1.3 with HSTS; certificate pinning in the mobile app","nc":"Short session timeouts, secure cookie flags"},{"n":"Man-in-the-browser malware alters a transfer","s":"T","sv":["I","Au"],"c":["SIG"],"impl":"Transaction signing: device key in secure enclave signs amount + payee","nc":"Out-of-band confirmation of new beneficiaries"},{"n":"Customer disputes initiating a transfer","s":"R","sv":["Acc"],"c":["SIG","TS"],"impl":"Signed transaction record with timestamp kept as evidence","nc":"Detailed audit logs, dispute procedure"},{"n":"DDoS against the portal","s":"D","sv":["A"],"c":["TLS"],"role":"supporting","impl":"TLS 1.3 session resumption reduces handshake cost under load","nc":"Anti-DDoS scrubbing, CDN, rate limiting"}]},{"id":"email","name":"Corporate email","kind":"Data in transit","desc":"Internal and external email, including instructions from executives and treasury.","threats":[{"n":"Spoofed executive email (BEC)","s":"S","sv":["Au"],"c":["SIG"],"impl":"DKIM signing (RSA-2048 or Ed25519) with SPF and DMARC p=reject","nc":"Call-back verification for payment requests"},{"n":"Interception between mail servers","s":"I","sv":["C"],"c":["TLS"],"impl":"Enforced STARTTLS with MTA-STS","nc":"Secure email gateway"},{"n":"Confidential mail read by unauthorised staff","s":"I","sv":["C"],"c":["ASYM","SYM"],"impl":"S/MIME encryption: AES key wrapped with the recipient's RSA-3072 public key","nc":"Data loss prevention, mailbox access reviews"},{"n":"Message content altered in transit","s":"T","sv":["I"],"c":["SIG","HASH"],"impl":"S/MIME signature over a SHA-256 digest of the message","nc":"Mail journaling"},{"n":"Sender denies sending an instruction","s":"R","sv":["Acc"],"c":["SIG","PKI"],"impl":"S/MIME signatures with certificates from the bank's internal CA","nc":"Email retention policy"}]},{"id":"backups","name":"Backups & archives","kind":"Data at rest","desc":"Database and file backups on tape, disk and offsite or cloud storage.","threats":[{"n":"Loss or theft of backup media","s":"I","sv":["C"],"c":["SYM","KM"],"impl":"AES-256 backup encryption, keys managed by the HSM","nc":"Tracked offsite transport, media inventory"},{"n":"Backup tampered with or corrupted","s":"T","sv":["I"],"c":["HASH","SIG"],"impl":"SHA-256 manifest of each backup set, signed by the backup server","nc":"Periodic restore tests"},{"n":"Ransomware deletes or encrypts backups","s":"D","sv":["A"],"c":["HASH"],"role":"supporting","impl":"Hash verification proves a clean copy before restore","nc":"Immutable/WORM storage, offline copy (3-2-1 rule)"},{"n":"Encryption key lost, backups unrecoverable","s":"D","sv":["A"],"c":["KM"],"impl":"Key escrow with split knowledge and dual control in the HSM","nc":"Documented key recovery procedure"}]},{"id":"api","name":"API keys & open-banking APIs","kind":"Data in transit","desc":"Secrets and API calls between the bank, fintech partners and internal services.","threats":[{"n":"API key leaked in a code repository","s":"S","sv":["Au","C"],"c":["KM","MAC"],"impl":"Secrets in a vault with rotation; HMAC request signing so the key never travels","nc":"Secret scanning in CI/CD"},{"n":"Request tampering or replay","s":"T","sv":["I"],"c":["MAC","SIG"],"impl":"JWS-signed requests with timestamp and nonce","nc":"API gateway validation"},{"n":"Partner impersonation","s":"S","sv":["Au"],"c":["TLS","PKI"],"impl":"Mutual TLS with partner certificates; OAuth 2.0 private_key_jwt","nc":"Partner onboarding and due diligence"},{"n":"API calls cannot be attributed","s":"R","sv":["Acc"],"c":["SIG"],"impl":"Signed requests (JWS) logged with the partner's key ID","nc":"Centralised API logging"}]},{"id":"cards","name":"Payment card data (PAN & PIN)","kind":"Data at rest & in transit","desc":"Card numbers, PIN blocks and authorisation data across ATMs, POS and the card switch.","threats":[{"n":"PAN stolen from card databases","s":"I","sv":["C"],"c":["TOK","SYM"],"impl":"Tokenisation or FF1 format-preserving encryption; PAN unreadable at rest","nc":"PCI DSS scope reduction, access control"},{"n":"PIN captured at ATM or POS","s":"I","sv":["C"],"c":["SYM","KM"],"impl":"ISO 9564 format 4 AES PIN block, DUKPT keys (ANSI X9.24), translated only in HSM","nc":"PIN pad tamper detection, ATM inspections"},{"n":"Counterfeit (cloned) cards","s":"S","sv":["Au"],"c":["MAC","KM"],"impl":"EMV chip cryptogram (ARQC) verified by the issuer HSM","nc":"Fallback-to-magstripe blocking, fraud scoring"},{"n":"Card data sniffed between POS and switch","s":"I","sv":["C","I"],"c":["TLS","SYM"],"impl":"Point-to-point encryption plus TLS 1.2+ on the acquiring link","nc":"Network segmentation of the cardholder data environment"}]},{"id":"logs","name":"Security & audit logs (SIEM)","kind":"Data at rest & in transit","desc":"Logs collected by the SIEM from servers, network devices and applications.","threats":[{"n":"Attacker deletes or edits logs to hide activity","s":"T","sv":["I","Acc"],"c":["HASH","SIG","TS"],"impl":"Hash-chained log batches, each batch signed and timestamped (RFC 3161)","nc":"Forward logs off-host immediately, WORM retention"},{"n":"Logs intercepted in transit","s":"I","sv":["C","I"],"c":["TLS"],"impl":"Syslog over TLS (RFC 5425) instead of plaintext UDP 514","nc":"Dedicated logging network"},{"n":"Spoofed log source feeds false events","s":"S","sv":["Au"],"c":["TLS","PKI"],"impl":"Mutual TLS: each log source has its own client certificate","nc":"Log source inventory and silent-source alerts"},{"n":"SIEM outage loses evidence","s":"D","sv":["A"],"c":["HASH"],"role":"supporting","impl":"Hashes confirm buffered logs were not altered before late ingestion","nc":"Collector buffering, HA deployment"}]},{"id":"kyc","name":"Customer KYC documents","kind":"Data at rest","desc":"National ID scans, signed account and loan contracts in the document management system.","threats":[{"n":"Unauthorised access to the document store","s":"I","sv":["C"],"c":["SYM","KM"],"impl":"Envelope encryption: AES-256 key per document, wrapped by an HSM key","nc":"Role-based access, access reviews"},{"n":"Contract forged or altered","s":"T","sv":["I","Acc"],"c":["SIG","TS"],"impl":"PAdES-signed PDF with an embedded RFC 3161 timestamp","nc":"Original-document retention"},{"n":"Customer disputes a signed loan contract","s":"R","sv":["Acc"],"c":["SIG","TS","PKI"],"impl":"Qualified e-signature tied to a customer certificate","nc":"Legal evidence handling"},{"n":"Documents exfiltrated by email or USB","s":"I","sv":["C"],"c":["SYM"],"impl":"Files stay encrypted outside the system (rights-management encryption)","nc":"DLP, USB control"}]}],"rules":{"S":{"sv":["Au"],"rest":["PKI","MFA","PWD"],"transit":["TLS","PKI","SIG"],"use":["MFA","PKI"]},"T":{"sv":["I"],"rest":["MAC","SIG","HASH"],"transit":["TLS","MAC","SIG"],"use":["SIG","HASH"]},"R":{"sv":["Acc"],"rest":["SIG","TS"],"transit":["SIG","TS"],"use":["SIG","TS"]},"I":{"sv":["C"],"rest":["SYM","KM","TOK"],"transit":["TLS","ASYM"],"use":["SYM","KM"]},"D":{"sv":["A"],"rest":["HASH","KM"],"transit":["TLS"],"use":["HASH"]},"E":{"sv":["Au","Acc"],"rest":["SIG","MFA"],"transit":["SIG","TLS"],"use":["SIG","MFA"]}}};
+const SV = D.services, CT = D.controls, ST = D.stride, AS = D.assets, RU = D.rules;
+const SK = ['C','I','A','Acc','Au'];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tag = k => `<span class="tag" style="--c:var(--${k})">${SV[k].name}</span>`;
+const ctag = k => `<span class="ctag">${esc(CT[k].name)}</span>`;
+const $ = id => document.getElementById(id);
+let cur = AS[0].id, fsv = null, hotT = null;
+try { const s = localStorage.getItem('p21-asset'); if (AS.some(a => a.id === s)) cur = s; } catch(e) {}
+
+const all = AS.flatMap(a => a.threats.map(t => ({...t, asset: a.name})));
+$('stats').innerHTML = [[AS.length,'assets'],[all.length,'threats'],[Object.keys(CT).length,'crypto controls']]
+  .map(([n,l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+
+/* views */
+const show = () => {
+  const v = (location.hash || '#mapper').slice(1);
+  const ok = ['mapper','matrix','catalogue','custom'].includes(v) ? v : 'mapper';
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + ok));
+  document.querySelectorAll('nav a').forEach(a => a.dataset.v === ok ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  if (ok === 'mapper') requestAnimationFrame(drawLinks);
+};
+window.addEventListener('hashchange', show);
+
+/* mapper */
+const asset = () => AS.find(a => a.id === cur);
+const visible = a => a.threats.filter(t => !fsv || t.sv.includes(fsv));
+
+function renderAssets() {
+  $('assets').innerHTML = AS.map(a => `<button class="pick" type="button" data-a="${a.id}" aria-pressed="${a.id === cur}">${esc(a.name)}</button>`).join('');
+  $('svf').innerHTML = `<button class="svbtn" type="button" data-s="" style="--c:var(--ink)" aria-pressed="${!fsv}">All services</button>` +
+    SK.map(k => `<button class="svbtn" type="button" data-s="${k}" style="--c:var(--${k})" aria-pressed="${fsv === k}">${SV[k].name}</button>`).join('');
+}
+
+function renderMapper() {
+  renderAssets();
+  const a = asset(), ts = visible(a);
+  $('aname').textContent = a.name; $('adesc').textContent = a.desc; $('akind').textContent = a.kind;
+  const usedS = new Set(ts.flatMap(t => t.sv)), usedC = [...new Set(ts.flatMap(t => t.c))];
+  $('cT').innerHTML = '<div class="colh">Threat</div>' + (ts.length ? ts.map((t,i) =>
+    `<div class="node t" tabindex="0" data-t="${i}" style="--c:var(--${t.sv[0]})">${esc(t.n)}<small>${ST[t.s]}</small></div>`).join('')
+    : '<p class="note">No threats to this asset target that service.</p>');
+  $('cS').innerHTML = '<div class="colh">Security service</div>' + SK.map(k =>
+    `<div class="node s${usedS.has(k) ? '' : ' dim'}" data-s="${k}" style="--c:var(--${k})"><b>${SV[k].name}</b></div>`).join('');
+  $('cC').innerHTML = '<div class="colh">Crypto control</div>' + usedC.map(k =>
+    `<div class="node c" data-c="${k}">${esc(CT[k].name)}<small>${esc(CT[k].use.split(/[;,(]/)[0])}</small></div>`).join('');
+  $('reg').tBodies[0].innerHTML = ts.map((t,i) => `<tr data-t="${i}"><td>${esc(t.n)}</td><td>${ST[t.s]}</td><td>${t.sv.map(tag).join('')}</td><td>${t.c.map(ctag).join('')}</td><td>${esc(t.impl)}</td><td>${esc(t.nc)}</td></tr>`).join('');
+  hotT = null; labelStack();
+  requestAnimationFrame(drawLinks);
+}
+
+function drawLinks() {
+  const box = $('trace'), svg = $('links');
+  if (!box.offsetParent) return;
+  const B = box.getBoundingClientRect(), ts = visible(asset());
+  const r = el => { const q = el.getBoundingClientRect(); return {l:q.left-B.left, r:q.right-B.left, y:q.top-B.top+q.height/2}; };
+  const curve = (a, b) => { const m = (a.x + b.x) / 2; return `M${a.x},${a.y} C${m},${a.y} ${m},${b.y} ${b.x},${b.y}`; };
+  let out = '';
+  ts.forEach((t, i) => {
+    const tn = box.querySelector(`.node.t[data-t="${i}"]`); if (!tn) return;
+    const on = hotT === null || hotT === i, op = on ? (hotT === null ? .55 : 1) : .08, w = hotT === i ? 2.5 : 1.6;
+    const a = r(tn);
+    t.sv.forEach(s => {
+      const sn = box.querySelector(`.node.s[data-s="${s}"]`), b = r(sn);
+      out += `<path d="${curve({x:a.r,y:a.y},{x:b.l,y:b.y})}" fill="none" stroke="var(--${s})" stroke-width="${w}" opacity="${op}"/>`;
+      t.c.forEach(c => {
+        const cn = box.querySelector(`.node.c[data-c="${c}"]`); if (!cn) return;
+        const d = r(cn), direct = CT[c].services.includes(s) && t.role !== 'supporting';
+        out += `<path d="${curve({x:b.r,y:b.y},{x:d.l,y:d.y})}" fill="none" stroke="var(--${s})" stroke-width="${w}" opacity="${op}"${direct ? '' : ' stroke-dasharray="5 4"'}/>`;
+      });
+    });
+  });
+  svg.setAttribute('viewBox', `0 0 ${B.width} ${B.height}`);
+  svg.innerHTML = out;
+}
+
+function focusThreat(i) {
+  hotT = i;
+  const ts = visible(asset()), t = i === null ? null : ts[i];
+  document.querySelectorAll('#trace .node').forEach(n => {
+    let on = true;
+    if (t) { on = n.dataset.t !== undefined ? +n.dataset.t === i : n.dataset.s ? t.sv.includes(n.dataset.s) : t.c.includes(n.dataset.c); }
+    else if (n.classList.contains('s')) { on = new Set(ts.flatMap(x => x.sv)).has(n.dataset.s); }
+    n.classList.toggle('dim', !on); n.classList.toggle('hot', !!t && n.dataset.t !== undefined && +n.dataset.t === i);
+  });
+  document.querySelectorAll('#reg tbody tr').forEach(tr => tr.classList.toggle('hot', t !== null && +tr.dataset.t === i));
+  drawLinks();
+}
+
+$('assets').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; cur = b.dataset.a; try { localStorage.setItem('p21-asset', cur); } catch(x) {} renderMapper(); });
+$('svf').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; fsv = b.dataset.s || null; renderMapper(); });
+$('cT').addEventListener('mouseover', e => { const n = e.target.closest('.node.t'); if (n) focusThreat(+n.dataset.t); });
+$('cT').addEventListener('mouseleave', () => focusThreat(null));
+$('cT').addEventListener('click', e => { const n = e.target.closest('.node.t'); if (n) focusThreat(hotT === +n.dataset.t ? null : +n.dataset.t); });
+$('cT').addEventListener('focusin', e => { const n = e.target.closest('.node.t'); if (n) focusThreat(+n.dataset.t); });
+const ro = new ResizeObserver(() => drawLinks()); ro.observe($('trace'));
+
+const labelStack = () => document.querySelectorAll('table.stack').forEach(tb => { const h = [...tb.tHead.rows[0].cells].map(c => c.textContent); [...tb.tBodies[0].rows].forEach(r => [...r.cells].forEach((c, i) => c.dataset.l = h[i] || '')); });
+/* CSV */
+const cq = v => `"${String(v).replace(/"/g,'""')}"`;
+const csvRows = (rows) => rows.map(r => r.map(cq).join(',')).join('\n');
+const regCSV = list => csvRows([['Asset','Threat','STRIDE','Services','Crypto controls','Implementation','Complementary control'],
+  ...list.map(t => [t.asset, t.n, ST[t.s], t.sv.map(k => SV[k].name).join('; '), t.c.map(k => CT[k].name).join('; '), t.impl, t.nc])]);
+async function copy(text, msgEl) {
+  $('csvout').value = text;
+  try { await navigator.clipboard.writeText(text); msgEl.textContent = 'Copied. Paste into Excel or the report.'; }
+  catch(e) { msgEl.textContent = 'Copy blocked here. The CSV is in the box at the bottom of the page.'; }
+}
+$('copyA').addEventListener('click', () => copy(regCSV(visible(asset()).map(t => ({...t, asset: asset().name}))), $('cmsg')));
+$('copyAll').addEventListener('click', () => copy(regCSV(all), $('cmsg')));
+
+/* matrix */
+function renderMatrix() {
+  const cnt = (a, k) => a.threats.filter(t => t.sv.includes(k)).length;
+  const max = Math.max(...AS.flatMap(a => SK.map(k => cnt(a, k))));
+  const tot = k => all.filter(t => t.sv.includes(k)).length;
+  const aOnly = all.filter(t => t.sv.includes('A')), aSup = aOnly.filter(t => t.role === 'supporting').length;
+  $('mxh').textContent = `Availability is the gap: ${aSup} of ${aOnly.length} availability threats have only a supporting crypto control`;
+  $('mxp').textContent = `Confidentiality (${tot('C')}) and integrity (${tot('I')}) threats are met directly by encryption, MACs and signatures. Availability depends on redundancy and backups; cryptography can only verify a clean restore and protect the keys needed for one.`;
+  const cell = (n, k) => `<td class="h" style="background:color-mix(in srgb,var(--${k}) ${n ? 12 + 70 * n / max : 0}%,transparent);color:${n / max > .55 ? 'var(--bg)' : 'var(--ink)'}">${n || ''}</td>`;
+  $('mx1').innerHTML = `<thead><tr><th>Asset</th>${SK.map(k => `<th class="num">${SV[k].name}</th>`).join('')}</tr></thead><tbody>` +
+    AS.map(a => `<tr><td>${esc(a.name)}</td>${SK.map(k => cell(cnt(a, k), k)).join('')}</tr>`).join('') +
+    `<tr><td><b>Total</b></td>${SK.map(k => `<td class="h">${tot(k)}</td>`).join('')}</tr></tbody>`;
+  const uses = k => all.filter(t => t.c.includes(k)).length;
+  $('mx2').innerHTML = `<thead><tr><th>Control</th>${SK.map(k => `<th class="num">${SV[k].name.slice(0, k === 'Acc' ? 6 : 5)}.</th>`).join('')}<th class="num">Uses</th></tr></thead><tbody>` +
+    Object.keys(CT).sort((x, y) => uses(y) - uses(x)).map(c => `<tr><td>${esc(CT[c].name)}</td>${SK.map(k => `<td class="h" style="color:var(--${k})">${CT[c].services.includes(k) ? '&#9679;' : ''}</td>`).join('')}<td class="num">${uses(c)}</td></tr>`).join('') + '</tbody>';
+}
+
+/* catalogue */
+function renderCards() {
+  $('cards').innerHTML = Object.entries(CT).map(([k, c]) => `<article class="card"><h3>${esc(c.name)}</h3><div>${c.services.map(tag).join('')}</div>
+   <dl><dt>Use</dt><dd>${esc(c.use)}</dd><dt>Avoid</dt><dd>${esc(c.avoid)}</dd><dt>Standard</dt><dd>${esc(c.std)}</dd><dt>Note</dt><dd>${esc(c.note)}</dd>
+   <dt>Used in the register</dt><dd>${all.filter(t => t.c.includes(k)).length} threats</dd></dl></article>`).join('');
+}
+
+/* custom mapper */
+const SAMPLE = [
+  {a:'HR payroll file share', t:'Payroll file read by IT administrators', s:'I', d:'rest'},
+  {a:'Branch-to-HQ VPN', t:'Attacker poses as a branch router', s:'S', d:'transit'}];
+let U = SAMPLE.slice();
+try { const s = JSON.parse(localStorage.getItem('p21-custom')); if (Array.isArray(s)) U = s; } catch(e) {}
+const saveU = () => { try { localStorage.setItem('p21-custom', JSON.stringify(U)); } catch(e) {} };
+const mapU = u => { const r = RU[u.s]; return {sv: r.sv, c: r[u.d]}; };
+$('fs').innerHTML = Object.entries(ST).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+function renderU() {
+  $('ureg').tBodies[0].innerHTML = U.map((u, i) => { const m = mapU(u);
+    return `<tr><td>${esc(u.a)}</td><td>${esc(u.t)}</td><td>${esc(ST[u.s] || '')}</td><td>${m.sv.map(tag).join('')}</td><td>${m.c.map(ctag).join('')}</td><td>${m.c.map(c => esc(CT[c].use.split(';')[0])).join('<br>')}</td><td><button class="btn ghost" type="button" data-del="${i}" aria-label="Remove row">Remove</button></td></tr>`; }).join('') ||
+    '<tr><td colspan="7" class="note">No threats yet. Add one above.</td></tr>';
+  labelStack();
+}
+$('f').addEventListener('submit', e => { e.preventDefault();
+  U.push({a: $('fa').value.trim(), t: $('ft').value.trim(), s: $('fs').value, d: $('fd').value}); saveU(); renderU();
+  $('ft').value = ''; $('ft').focus(); $('umsg').textContent = 'Threat mapped.'; });
+$('ureg').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; U.splice(+b.dataset.del, 1); saveU(); renderU(); });
+$('reset').addEventListener('click', () => { U = SAMPLE.slice(); saveU(); renderU(); $('umsg').textContent = 'Reset to the sample rows.'; });
+$('copyU').addEventListener('click', () => copy(csvRows([['Asset','Threat','STRIDE','Data state','Services','Controls'],
+  ...U.map(u => { const m = mapU(u); return [u.a, u.t, ST[u.s], u.d, m.sv.map(k => SV[k].name).join('; '), m.c.map(k => CT[k].name).join('; ')]; })]), $('umsg')));
+$('rules').innerHTML = `<thead><tr><th>STRIDE</th><th>Service</th><th>At rest</th><th>In transit</th><th>In use</th></tr></thead><tbody>` +
+  Object.entries(RU).map(([k, r]) => `<tr><td>${ST[k]}</td><td>${r.sv.map(tag).join('')}</td>${['rest','transit','use'].map(d => `<td>${r[d].map(ctag).join('')}</td>`).join('')}</tr>`).join('') + '</tbody>';
+
+renderMapper(); renderMatrix(); renderCards(); renderU(); show();
+}
+</script>
+</body>
+</html>
